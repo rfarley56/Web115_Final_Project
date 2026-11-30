@@ -94,8 +94,59 @@ const imageHints = {
   "ravaryn.jpg": "Ravaryn Nightwillow, last of her line."
 };
 
+// Map regions: where each realm sits across the map (0 = left edge, 1 = right edge)
+const mapRealms = [
+  { id: "elheim", start: 0.00, end: 0.36, center: 0.19, name: "Elheim · Hardest hunt",
+    text: "Rare unicorns with the deepest gifts: healing, protection, and sensing purity." },
+  { id: "drakenhold", start: 0.36, end: 0.63, center: 0.48, name: "Drakenhold · Moderate hunt",
+    text: "Common unicorns with strong gifts: speed, water purification, and protection." },
+  { id: "bastoria", start: 0.63, end: 1.00, center: 0.78, name: "Bastoria · Easiest hunt",
+    text: "Plentiful unicorns with modest gifts: healing, sensing purity, and water purification." }
+];
+
+function onMapScene() {
+  return storyImage && storyImage.src.indexOf("map.jpg") !== -1;
+}
+
+// Moves the tooltip under a spot on the image, kept inside the image edges
+function positionTip(fraction) {
+  const imgLeft = storyImage.offsetLeft;
+  const imgWidth = storyImage.offsetWidth;
+  const tipWidth = tooltip.offsetWidth;
+  let center = imgLeft + fraction * imgWidth;
+  const minCenter = imgLeft + tipWidth / 2 + 8;
+  const maxCenter = imgLeft + imgWidth - tipWidth / 2 - 8;
+  center = Math.max(minCenter, Math.min(maxCenter, center));
+  tooltip.style.left = center + "px";
+}
+
+// Shows the hint for whichever realm the pointer is over
+function updateMapTip(clientX) {
+  if (!onMapScene()) return;
+  const rect = storyImage.getBoundingClientRect();
+  const fraction = (clientX - rect.left) / rect.width;
+  const realm = mapRealms.find(function (r) { return fraction >= r.start && fraction < r.end; }) || mapRealms[2];
+  if (tooltip.dataset.realm !== realm.id) {
+    tooltip.dataset.realm = realm.id;
+    tooltip.textContent = "";
+    const title = document.createElement("strong");
+    title.textContent = realm.name;
+    tooltip.appendChild(title);
+    tooltip.appendChild(document.createElement("br"));
+    tooltip.appendChild(document.createTextNode(realm.text));
+  }
+  // Narrower box on the map so it sits under one realm instead of covering all three
+  tooltip.style.maxWidth = Math.min(storyImage.offsetWidth - 16, Math.max(220, storyImage.offsetWidth * 0.42)) + "px";
+  positionTip(realm.center);
+}
+
 function setImage(filename) {
   try {
+    if (tooltip) { // back to the CSS defaults (centered) for the new image
+      tooltip.style.left = "";
+      tooltip.style.maxWidth = "";
+      delete tooltip.dataset.realm;
+    }
     if (storyImage) storyImage.src = "images/" + filename;
     if (tooltip) tooltip.textContent = imageHints[filename] || "Hover for a hint about this place.";
   } catch (e) {
@@ -530,14 +581,31 @@ function attachListeners() {
     };
     hideTip();
 
-    // Mouse hover (desktop)
-    storyImage.addEventListener("mouseenter", showTip);
-    storyImage.addEventListener("mouseleave", hideTip);
+    // Mouse hover (desktop); on the map, the hint follows the realm under the pointer
+    storyImage.addEventListener("mouseenter", function (e) {
+      showTip();
+      updateMapTip(e.clientX);
+    });
+    storyImage.addEventListener("mousemove", function (e) {
+      updateMapTip(e.clientX);
+    });
+    storyImage.addEventListener("mouseleave", function () {
+      hideTip();
+      if (onMapScene()) {
+        tooltip.textContent = imageHints["map.jpg"];
+        delete tooltip.dataset.realm;
+        tooltip.style.left = "";
+        tooltip.style.maxWidth = "";
+      }
+    });
     // Keyboard focus (Tab to the image)
     storyImage.addEventListener("focus", showTip);
     storyImage.addEventListener("blur", hideTip);
     // Tap to show (touchscreens have no hover); tap elsewhere to hide
-    storyImage.addEventListener("click", showTip);
+    storyImage.addEventListener("click", function (e) {
+      showTip();
+      updateMapTip(e.clientX);
+    });
     document.addEventListener("click", function (e) {
       if (e.target !== storyImage) hideTip();
     });
