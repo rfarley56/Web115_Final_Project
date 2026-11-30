@@ -84,9 +84,20 @@ function initElements() {
 }
 
 // ========== HELPER FUNCTIONS ==========
+// Hover hint shown for each scene image
+const imageHints = {
+  "map.jpg": "The map marks three realms of differing difficulty and gift strength.",
+  "elheim.jpg": "Elheim: the hardest ground. Rare unicorns with the deepest gifts.",
+  "drakenhold.jpg": "Drakenhold: storm-scarred peaks. Strong unicorns, steady gifts.",
+  "bastoria.jpg": "Bastoria: the gentlest shores. Plentiful unicorns, modest gifts.",
+  "unicorn.jpg": "Patience and the right priority shape how strong the bond becomes.",
+  "ravaryn.jpg": "Ravaryn Nightwillow, last of her line."
+};
+
 function setImage(filename) {
   try {
     if (storyImage) storyImage.src = "images/" + filename;
+    if (tooltip) tooltip.textContent = imageHints[filename] || "Hover for a hint about this place.";
   } catch (e) {
     console.error("Image load failed:", e);
   }
@@ -198,7 +209,6 @@ function goToScene(scene) {
         "Three hunting grounds lie before her. Choose carefully — the path shapes the bond that may yet be forged."
       );
       showButtons("Enter Elheim", "Enter Drakenhold", "Enter Bastoria");
-      if (tooltip) tooltip.textContent = "The map marks three realms of differing difficulty and gift strength.";
       break;
 
     case "elheim_enter":
