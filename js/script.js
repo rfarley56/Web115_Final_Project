@@ -519,12 +519,33 @@ function attachListeners() {
   if (restartBtn) restartBtn.addEventListener("click", resetGame);
 
   if (storyImage && tooltip) {
-    storyImage.addEventListener("mouseenter", function () {
+    // Inline display so show/hide works even if the stylesheet fails to load
+    const showTip = function () {
       tooltip.classList.remove("hidden");
-    });
-    storyImage.addEventListener("mouseleave", function () {
+      tooltip.style.display = "block";
+    };
+    const hideTip = function () {
       tooltip.classList.add("hidden");
+      tooltip.style.display = "none";
+    };
+    hideTip();
+
+    // Mouse hover (desktop)
+    storyImage.addEventListener("mouseenter", showTip);
+    storyImage.addEventListener("mouseleave", hideTip);
+    // Keyboard focus (Tab to the image)
+    storyImage.addEventListener("focus", showTip);
+    storyImage.addEventListener("blur", hideTip);
+    // Tap to show (touchscreens have no hover); tap elsewhere to hide
+    storyImage.addEventListener("click", showTip);
+    document.addEventListener("click", function (e) {
+      if (e.target !== storyImage) hideTip();
     });
+
+    // Warn in the console if styles.css didn't load (tooltip would be unpositioned)
+    if (getComputedStyle(tooltip).position !== "absolute") {
+      console.error("Tooltip styles missing: check that css/styles.css exists and the filename matches index.html exactly.");
+    }
   }
 
   document.addEventListener("keydown", function (e) {
