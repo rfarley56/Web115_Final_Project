@@ -152,6 +152,23 @@ button:active {
   transform: translateY(0);
 }
 
+.restart-row {
+  text-align: center;
+  margin: 0.5rem 0 1rem;
+}
+
+.restart-btn {
+  background: transparent;
+  color: #e9c46a;
+  border: 1px solid #e9c46a;
+  font-size: 0.9rem;
+  padding: 0.5rem 1rem;
+}
+
+.restart-btn:hover {
+  background: rgba(233, 196, 106, 0.15);
+}
+
 #input-area, #secret-area {
   margin: 1rem 0;
   text-align: center;
