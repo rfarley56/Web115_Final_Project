@@ -57,6 +57,7 @@ main {
   border: 2px solid #e9c46a;
   transition: transform 0.3s ease;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 
 #story-image:hover {
@@ -81,6 +82,10 @@ main {
   max-width: min(90%, 560px);
   text-align: center;
   box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+}
+
+.tooltip strong {
+  color: #e9c46a;
 }
 
 .hidden {
