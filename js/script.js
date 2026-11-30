@@ -45,6 +45,13 @@ class Realm {
 }
 
 // ========== GAME STATE ==========
+// Each realm's difficulty is also the bond bonus for daring to enter it
+const realms = {
+  elheim: new Realm("Elheim, the Elderwood Veil", 3, "Hardest hunt, deepest gifts", "elheim.jpg"),
+  drakenhold: new Realm("Drakenhold, the Ashen Peaks", 2, "Moderate hunt, strong gifts", "drakenhold.jpg"),
+  bastoria: new Realm("Bastoria, the Verdant Shores", 1, "Easiest hunt, modest gifts", "bastoria.jpg")
+};
+
 let player = new Player("Ravaryn Nightwillow");
 let currentScene = "start";
 let unicorns = {
@@ -57,7 +64,7 @@ let unicorns = {
 let para1, para2, para3, storyImage, bondSpan, affinitySpan;
 let inventoryList, logEntries, choice1, choice2, choice3;
 let nextBtn, backBtn, inputArea, priorityInput, submitBtn;
-let validationMsg, secretArea, secretInput, secretBtn, tooltip;
+let validationMsg, secretArea, secretInput, secretBtn, secretMsg, tooltip;
 
 function initElements() {
   para1 = document.getElementById("paragraph1");
@@ -80,6 +87,7 @@ function initElements() {
   secretArea = document.getElementById("secret-area");
   secretInput = document.getElementById("secret-input");
   secretBtn = document.getElementById("secret-btn");
+  secretMsg = document.getElementById("secret-msg");
   tooltip = document.getElementById("tooltip");
 }
 
@@ -121,11 +129,22 @@ function positionTip(fraction) {
 }
 
 // Shows the hint for whichever realm the pointer is over
-function updateMapTip(clientX) {
-  if (!onMapScene()) return;
+// Which realm is under a horizontal screen position on the map
+function realmAt(clientX) {
   const rect = storyImage.getBoundingClientRect();
   const fraction = (clientX - rect.left) / rect.width;
-  const realm = mapRealms.find(function (r) { return fraction >= r.start && fraction < r.end; }) || mapRealms[2];
+  return mapRealms.find(function (r) { return fraction >= r.start && fraction < r.end; }) || mapRealms[2];
+}
+
+// Touchscreens have no hover, so they get "tap again" instead of "click"
+function isTouchInput(e) {
+  if (e && e.pointerType) return e.pointerType !== "mouse";
+  return window.matchMedia("(hover: none)").matches;
+}
+
+function updateMapTip(clientX, touch) {
+  if (!onMapScene()) return;
+  const realm = realmAt(clientX);
   if (tooltip.dataset.realm !== realm.id) {
     tooltip.dataset.realm = realm.id;
     tooltip.textContent = "";
@@ -134,6 +153,11 @@ function updateMapTip(clientX) {
     tooltip.appendChild(title);
     tooltip.appendChild(document.createElement("br"));
     tooltip.appendChild(document.createTextNode(realm.text));
+    tooltip.appendChild(document.createElement("br"));
+    const action = document.createElement("em");
+    action.className = "tip-action";
+    action.textContent = touch ? "Tap again to enter ›" : "Click to enter ›";
+    tooltip.appendChild(action);
   }
   // Narrower box on the map so it sits under one realm instead of covering all three
   tooltip.style.maxWidth = Math.min(storyImage.offsetWidth - 16, Math.max(220, storyImage.offsetWidth * 0.42)) + "px";
@@ -268,6 +292,14 @@ function showButtons(btn1Text, btn2Text, btn3Text, showNext, showBack) {
 // ========== SCENE LOGIC ==========
 function goToScene(scene) {
   currentScene = scene;
+  // Back at the map means a fresh quest: clear stats from any earlier run
+  if (scene === "start") {
+    player = new Player("Ravaryn Nightwillow");
+    updateStats();
+    updateInventory();
+    if (validationMsg) validationMsg.textContent = "";
+    if (secretMsg) secretMsg.textContent = "";
+  }
   saveGame();
 
   switch (scene) {
@@ -290,9 +322,9 @@ function goToScene(scene) {
         "A faint trail of silver light leads deeper. Do you follow it at once, or search for signs of the second season's rising magic?"
       );
       showButtons("Follow the light", "Search for deeper signs", "Turn back");
-      player.updateBond(1);
+      player.updateBond(realms.elheim.difficulty);
       updateStats();
-      addToLog("Entered Elheim, the Elderwood Veil.");
+      addToLog("Entered " + realms.elheim.name + ". Daring the hardest hunt: +" + realms.elheim.difficulty + " bond.");
       break;
 
     case "elheim_second":
@@ -318,9 +350,9 @@ function goToScene(scene) {
         "A ridge path climbs toward a lone white figure. Storm winds rise. Do you press on, seek shelter to observe, or retreat?"
       );
       showButtons("Climb the ridge", "Observe from shelter", "Turn back");
-      player.updateBond(1);
+      player.updateBond(realms.drakenhold.difficulty);
       updateStats();
-      addToLog("Entered Drakenhold, the Ashen Peaks.");
+      addToLog("Entered " + realms.drakenhold.name + ". +" + realms.drakenhold.difficulty + " bond.");
       break;
 
     case "drakenhold_second":
@@ -345,9 +377,9 @@ function goToScene(scene) {
         "Several white shapes graze near a stream. Do you approach openly, circle to observe, or leave for harder lands?"
       );
       showButtons("Approach openly", "Circle and observe", "Turn back");
-      player.updateBond(1);
+      player.updateBond(realms.bastoria.difficulty);
       updateStats();
-      addToLog("Entered Bastoria, the Verdant Shores.");
+      addToLog("Entered " + realms.bastoria.name + ". +" + realms.bastoria.difficulty + " bond.");
       break;
 
     case "bastoria_second":
@@ -369,6 +401,20 @@ function goToScene(scene) {
 
     case "bond_attempt":
       attemptBond();
+      break;
+
+    // Its own scene so the buttons have handlers and a reload lands here safely
+    case "secret_prompt":
+      setImage("ravaryn.jpg");
+      setText(
+        "The bond holds. Yet something deeper stirs. An old word from the Nightwillow chronicles rises in your memory.",
+        "If you speak it now, the gifts may grow beyond their natural limit.",
+        ""
+      );
+      showButtons("Speak the word", "Accept the bond as it is", "");
+      if (secretArea) secretArea.classList.remove("hidden"); // after showButtons, which hides it
+      if (secretInput) secretInput.value = "";
+      if (secretMsg) secretMsg.textContent = "";
       break;
 
     case "ending_best":
@@ -451,13 +497,7 @@ function attemptBond() {
       goToScene("ending_best");
     } else {
       if (player.affinity >= 3 && player.flags.foundClue) {
-        setText(
-          "The bond holds. Yet something deeper stirs. An old word from the Nightwillow chronicles rises in your memory.",
-          "If you speak it now, the gifts may grow beyond their natural limit.",
-          ""
-        );
-        showButtons("Speak the word", "Accept the bond as it is", "");
-        if (secretArea) secretArea.classList.remove("hidden");
+        goToScene("secret_prompt");
       } else {
         goToScene("ending_middle");
       }
@@ -509,13 +549,29 @@ function attachListeners() {
     if (currentScene === "start") goToScene("elheim_enter");
     else if (currentScene.indexOf("_enter") !== -1) goToScene(currentScene.replace("_enter", "_second"));
     else if (currentScene === "priority_result") goToScene("bond_attempt");
+    else if (currentScene === "secret_prompt") {
+      // "Speak the word": invoke if something is typed, otherwise prompt for it
+      if (secretInput && secretInput.value.trim()) secretBtn.click();
+      else {
+        if (secretMsg) secretMsg.textContent = "Type the ancient word, then Invoke.";
+        if (secretInput) secretInput.focus();
+      }
+    }
     else if (currentScene.indexOf("ending") === 0) goToScene("start");
   });
 
   choice2.addEventListener("click", function () {
     if (currentScene === "start") goToScene("drakenhold_enter");
-    else if (currentScene.indexOf("_enter") !== -1) goToScene(currentScene.replace("_enter", "_second"));
+    else if (currentScene.indexOf("_enter") !== -1) {
+      // Patient observation is rewarded: the unicorn notices your restraint
+      player.updateBond(1);
+      player.affinity += 1;
+      updateStats();
+      addToLog("Your patience earns the unicorn's notice. +1 bond, +1 affinity.");
+      goToScene(currentScene.replace("_enter", "_second"));
+    }
     else if (currentScene === "priority_result") goToScene("start");
+    else if (currentScene === "secret_prompt") goToScene("ending_middle");
     else if (currentScene.indexOf("ending") === 0) goToScene("start");
   });
 
@@ -546,6 +602,7 @@ function attachListeners() {
         player.addItem("Fragment of Nightwillow lore");
         updateInventory();
         addToLog("Discovered a fragment of ancient lore while focusing your intent.");
+        addToLog("The fragment reads: \"When the bond holds, speak the name of the line you were born to.\"");
       }
       goToScene("priority_result");
     });
@@ -560,8 +617,11 @@ function attachListeners() {
         updateStats();
         goToScene("ending_secret");
       } else {
-        if (validationMsg) validationMsg.textContent = "The word does not resonate. The bond remains as it is.";
-        setTimeout(function () { goToScene("ending_middle"); }, 1500);
+        // secretMsg sits in the visible secret area (validationMsg is in the hidden input area)
+        if (secretMsg) secretMsg.textContent = "The word does not resonate. The bond remains as it is.";
+        setTimeout(function () {
+          if (currentScene === "secret_prompt") goToScene("ending_middle"); // skip if player restarted
+        }, 1500);
       }
     });
   }
@@ -578,33 +638,52 @@ function attachListeners() {
     const hideTip = function () {
       tooltip.classList.add("hidden");
       tooltip.style.display = "none";
-    };
-    hideTip();
-
-    // Mouse hover (desktop); on the map, the hint follows the realm under the pointer
-    storyImage.addEventListener("mouseenter", function (e) {
-      showTip();
-      updateMapTip(e.clientX);
-    });
-    storyImage.addEventListener("mousemove", function (e) {
-      updateMapTip(e.clientX);
-    });
-    storyImage.addEventListener("mouseleave", function () {
-      hideTip();
+      // On the map, forget the last realm so the next tap starts fresh
       if (onMapScene()) {
         tooltip.textContent = imageHints["map.jpg"];
         delete tooltip.dataset.realm;
         tooltip.style.left = "";
         tooltip.style.maxWidth = "";
       }
+    };
+    hideTip();
+
+    // Mouse hover (desktop); on the map, the hint follows the realm under the pointer
+    // (Pointer events limited to a real mouse, so a touchscreen tap isn't treated as a hover)
+    storyImage.addEventListener("pointerenter", function (e) {
+      if (e.pointerType !== "mouse") return;
+      showTip();
+      updateMapTip(e.clientX);
+    });
+    storyImage.addEventListener("pointermove", function (e) {
+      if (e.pointerType !== "mouse") return;
+      updateMapTip(e.clientX);
+    });
+    storyImage.addEventListener("pointerleave", function (e) {
+      if (e.pointerType !== "mouse") return;
+      hideTip();
     });
     // Keyboard focus (Tab to the image)
     storyImage.addEventListener("focus", showTip);
     storyImage.addEventListener("blur", hideTip);
-    // Tap to show (touchscreens have no hover); tap elsewhere to hide
+    // Click a realm on the map to enter it.
+    // Touch: first tap shows that realm's hint, a second tap on it enters.
+    // Other images: tap shows the hint; tap elsewhere hides it.
     storyImage.addEventListener("click", function (e) {
+      if (onMapScene()) {
+        const realm = realmAt(e.clientX);
+        const touch = isTouchInput(e);
+        const tipShowingThisRealm = tooltip.style.display !== "none" && tooltip.dataset.realm === realm.id;
+        if (!touch || tipShowingThisRealm) {
+          addToLog("Chose " + realm.name.split(" ·")[0] + " from the map.");
+          goToScene(realm.id + "_enter");
+          return;
+        }
+        showTip();
+        updateMapTip(e.clientX, true);
+        return;
+      }
       showTip();
-      updateMapTip(e.clientX);
     });
     document.addEventListener("click", function (e) {
       if (e.target !== storyImage) hideTip();
@@ -617,10 +696,21 @@ function attachListeners() {
   }
 
   document.addEventListener("keydown", function (e) {
-    if (e.key === "1" && choice1) choice1.click();
-    else if (e.key === "2" && choice2) choice2.click();
-    else if (e.key === "3" && choice3) choice3.click();
-    else if (e.key === "Enter" && inputArea && !inputArea.classList.contains("hidden") && submitBtn) submitBtn.click();
+    // While typing in a text box, Enter submits that box and other shortcuts are ignored
+    if (e.target === priorityInput || e.target === secretInput) {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        if (e.target === priorityInput && submitBtn) submitBtn.click();
+        else if (secretBtn) secretBtn.click();
+      }
+      return;
+    }
+    const pressIfVisible = function (btn) {
+      if (btn && !btn.classList.contains("hidden")) btn.click();
+    };
+    if (e.key === "1") pressIfVisible(choice1);
+    else if (e.key === "2") pressIfVisible(choice2);
+    else if (e.key === "3") pressIfVisible(choice3);
     else if (e.key === "s" || e.key === "S") saveGame();
   });
 }
