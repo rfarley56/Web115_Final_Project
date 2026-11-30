@@ -76,7 +76,10 @@ main {
   pointer-events: none;
   border: 1px solid #e9c46a;
   z-index: 10;
-  white-space: nowrap;
+  white-space: normal;
+  width: max-content;
+  max-width: min(90%, 560px);
+  text-align: center;
   box-shadow: 0 4px 12px rgba(0,0,0,0.5);
 }
 
