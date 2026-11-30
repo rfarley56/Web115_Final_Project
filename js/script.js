@@ -174,6 +174,25 @@ function loadGame() {
   return false;
 }
 
+// Wipes saved progress and starts a brand-new quest
+function resetGame() {
+  if (!confirm("Reset all progress and start a new quest?")) return;
+
+  localStorage.removeItem("unicornBondSave");
+  document.cookie = "lastRealm=; max-age=0; path=/";
+
+  player = new Player("Ravaryn Nightwillow");
+  if (logEntries) logEntries.innerHTML = "";
+  if (priorityInput) priorityInput.value = "";
+  if (secretInput) secretInput.value = "";
+  if (validationMsg) validationMsg.textContent = "";
+  updateStats();
+  updateInventory();
+
+  addToLog("A new quest begins.");
+  goToScene("start");
+}
+
 function showButtons(btn1Text, btn2Text, btn3Text, showNext, showBack) {
   showNext = !!showNext;
   showBack = !!showBack;
@@ -495,6 +514,9 @@ function attachListeners() {
       }
     });
   }
+
+  const restartBtn = document.getElementById("restart-btn");
+  if (restartBtn) restartBtn.addEventListener("click", resetGame);
 
   if (storyImage && tooltip) {
     storyImage.addEventListener("mouseenter", function () {
