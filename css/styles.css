@@ -88,6 +88,13 @@ main {
   color: #e9c46a;
 }
 
+.tooltip .tip-action {
+  display: inline-block;
+  margin-top: 0.3rem;
+  font-size: 0.85rem;
+  color: #a8dadc;
+}
+
 .hidden {
   display: none !important;
 }
@@ -188,7 +195,7 @@ input[type="text"] {
   width: 220px;
 }
 
-#validation-msg {
+#validation-msg, #secret-msg {
   color: #e76f51;
   font-size: 0.9rem;
   min-height: 1.2rem;
